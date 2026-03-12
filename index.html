@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phiếu Học Tập - Bài 16: Định Dạng Khung</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Quicksand', 'sans-serif'],
+                    },
+                    colors: {
+                        brandYellow: '#FBBF24',
+                        brandYellowLight: '#FEF3C7',
+                        brandBlue: '#1E3A8A',
+                        brandBlueLight: '#DBEAFE',
+                        brandPink: '#BE185D',
+                        brandPinkHover: '#9D174D',
+                        successGreen: '#10B981',
+                        errorRed: '#EF4444'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #fdf8e3;
+            background-image: radial-gradient(#FDE68A 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        /* 16:9 Container Logic */
+        .ratio-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            border-radius: 20px;
+            overflow: hidden;
+            border: 4px solid #1E3A8A;
+        }
+
+        .question-box {
+            border: 3px solid #E5E7EB;
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+            transition: all 0.3s ease;
+            background: #ffffff;
+        }
+
+        /* Drag & Drop Styles */
+        .draggable {
+            cursor: grab;
+            transition: transform 0.2s;
+        }
+        .draggable:active {
+            cursor: grabbing;
+            transform: scale(0.95);
+        }
+        .dropzone {
+            min-height: 120px;
+            border: 2px dashed #9CA3AF;
+            border-radius: 12px;
+            transition: all 0.3s;
+        }
+        .dropzone.dragover {
+            background-color: #FEF3C7;
+            border-color: #FBBF24;
+        }
+
+        /* Matching Styles */
+        .match-container {
+            position: relative;
+        }
+        .match-item {
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 2px solid #E5E7EB;
+        }
+        .match-item:hover {
+            border-color: #FBBF24;
+            background-color: #FEF3C7;
+        }
+        .match-item.selected {
+            border-color: #BE185D;
+            background-color: #FCE7F3;
+            box-shadow: 0 0 0 3px rgba(190, 24, 93, 0.2);
+        }
+        .match-item.connected {
+            border-color: #1E3A8A;
+            background-color: #DBEAFE;
+        }
+        #match-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Custom Radio Buttons */
+        .custom-radio input[type="radio"] {
+            display: none;
+        }
+        .custom-radio label {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            border: 2px solid #E5E7EB;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .custom-radio input[type="radio"]:checked + label {
+            border-color: #1E3A8A;
+            background-color: #DBEAFE;
+            color: #1E3A8A;
+            font-weight: 600;
+        }
+        .custom-radio label::before {
+            content: '';
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 2px solid #9CA3AF;
+            margin-right: 12px;
+            transition: all 0.2s;
+        }
+        .custom-radio input[type="radio"]:checked + label::before {
+            border-color: #1E3A8A;
+            background-color: #1E3A8A;
+            box-shadow: inset 0 0 0 4px #DBEAFE;
+        }
+
+        /* Hide Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1E3A8A; 
+            border-radius: 10px;
+        }
+
+        /* Status Borders */
+        .q-status-correct {
+            border-color: #10B981 !important;
+            background-color: #F0FDF4 !important;
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.2);
+        }
+        .q-status-wrong {
+            border-color: #EF4444 !important;
+            background-color: #FEF2F2 !important;
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.2);
+        }
+
+        /* Modal Background */
+        .modal-bg {
+            background-color: rgba(30, 58, 138, 0.7);
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body class="text-gray-800 p-4 md:p-8 min-h-screen flex items-center justify-center relative">
+
+    <!-- FLOATING TIMER -->
+    <div id="floating-timer" class="fixed bottom-2 left-2 md:bottom-4 md:left-4 bg-brandBlue text-white px-3 py-1.5 rounded-full shadow-md border-2 border-brandYellow z-50 hidden flex-row items-center gap-1.5 opacity-60 hover:opacity-100 transition-all hover:scale-105 pointer-events-auto">
+        <i class="fa-regular fa-clock text-sm md:text-base text-brandYellow animate-pulse"></i>
+        <span id="floating-timer-display" class="font-bold text-brandYellow text-base md:text-lg leading-none font-mono mt-[1px]">10:00</span>
+    </div>
+
+    <!-- LOGIN SCREEN -->
+    <div id="login-screen" class="ratio-container w-full max-w-md p-8 bg-white text-center relative z-10">
+        <div class="mb-6">
+            <i class="fa-solid fa-graduation-cap text-6xl text-brandBlue mb-4"></i>
+            <h1 class="text-2xl font-bold text-brandBlue mb-2">BÀI 16: ĐỊNH DẠNG KHUNG</h1>
+            <p class="text-brandPink font-semibold">Môn: Tin học 12</p>
+            <p class="text-gray-500 text-sm mt-1">GV: Đặng Thị Mỹ Hiền</p>
+        </div>
+        
+        <form id="login-form" class="space-y-4">
+            <div>
+                <input type="text" id="student-name" required placeholder="HỌ VÀ TÊN" class="w-full px-4 py-3 border-2 border-brandBlue rounded-xl focus:outline-none focus:ring-4 focus:ring-brandBlueLight text-center font-bold uppercase placeholder-gray-400">
+            </div>
+            <div>
+                <input type="text" id="student-class" required placeholder="LỚP" class="w-full px-4 py-3 border-2 border-brandBlue rounded-xl focus:outline-none focus:ring-4 focus:ring-brandBlueLight text-center font-bold uppercase placeholder-gray-400">
+            </div>
+            <button type="submit" class="w-full bg-brandPink hover:bg-brandPinkHover text-white font-bold py-3 px-6 rounded-xl shadow-lg transform transition hover:-translate-y-1 text-lg mt-4">
+                BẮT ĐẦU LÀM BÀI <i class="fa-solid fa-play ml-2"></i>
+            </button>
+        </form>
+    </div>
+
+    <!-- MAIN WORKSHEET SCREEN -->
+    <div id="worksheet-screen" class="ratio-container w-full hidden flex-col relative">
+        
+        <!-- Header -->
+        <div class="bg-brandBlue text-white p-6 border-b-8 border-brandYellow">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+                <div class="text-center md:text-left">
+                    <h1 class="text-2xl md:text-3xl font-bold text-brandYellow drop-shadow-md">PHIẾU HỌC TẬP</h1>
+                    <h2 class="text-xl mt-1">Bài 16: Định dạng khung</h2>
+                    <p class="text-sm text-blue-200 mt-2"><i class="fa-solid fa-chalkboard-user"></i> GV: Đặng Thị Mỹ Hiền – Trường PTDTNT THPT Quảng Nam</p>
+                </div>
+                <div class="bg-white/10 p-4 rounded-xl text-center backdrop-blur-sm border border-white/20 min-w-[200px]">
+                    <div class="font-bold text-lg mb-1"><i class="fa-solid fa-user-astronaut text-brandYellow"></i> <span id="display-name">Nguyễn Văn A</span></div>
+                    <div class="text-sm"><i class="fa-solid fa-users text-brandYellow"></i> Lớp: <span id="display-class" class="font-bold">12A1</span></div>
+                    <div class="text-xs text-blue-200 mt-2 border-t border-blue-400/50 pt-2"><i class="fa-regular fa-clock"></i> Thời gian: <span id="timer-display" class="font-bold text-brandYellow text-sm">10:00</span> | Thang điểm: 10</div>
+                </div>
+            </div>
+            
+            <div class="mt-4 bg-brandBlueLight text-brandBlue p-3 rounded-lg text-sm font-semibold flex items-start gap-2">
+                <i class="fa-solid fa-circle-info mt-1 text-brandPink"></i>
+                <p>Hướng dẫn: Đọc kỹ từng câu hỏi. Thực hiện kéo-thả, nối, trắc nghiệm và đúng/sai. Bấm "CHẤM ĐIỂM" để xem kết quả.</p>
+            </div>
+        </div>
+
+        <!-- Content Area -->
+        <div id="worksheet-content" class="p-6 md:p-8 overflow-y-auto" style="max-height: 75vh;">
+            
+            <!-- CÂU 1: KÉO THẢ -->
+            <div class="question-box" id="q1-box">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-bold text-brandBlue"><span class="bg-brandYellow text-brandBlue px-3 py-1 rounded-lg mr-2">Câu 1</span> KÉO THẢ (2 điểm)</h3>
+                </div>
+                <p class="mb-4 font-medium"><i class="fa-solid fa-hand-pointer text-brandPink"></i> Yêu cầu: Phân loại các phần tử HTML sau vào đúng nhóm.</p>
+                
+                <div class="bg-gray-50 p-4 rounded-xl mb-6 border border-gray-200">
+                    <p class="text-sm text-gray-500 mb-2 font-bold text-center">TỪ KHÓA (Kéo thả các thẻ dưới đây)</p>
+                    <div id="word-pool" class="flex flex-wrap gap-3 justify-center min-h-[50px]">
+                        <div class="draggable bg-white border-2 border-brandBlue text-brandBlue font-bold py-2 px-4 rounded-lg shadow-sm" draggable="true" id="tag-h1" data-val="h1">&lt;h1&gt;</div>
+                        <div class="draggable bg-white border-2 border-brandBlue text-brandBlue font-bold py-2 px-4 rounded-lg shadow-sm" draggable="true" id="tag-div" data-val="div">&lt;div&gt;</div>
+                        <div class="draggable bg-white border-2 border-brandBlue text-brandBlue font-bold py-2 px-4 rounded-lg shadow-sm" draggable="true" id="tag-p" data-val="p">&lt;p&gt;</div>
+                        <div class="draggable bg-white border-2 border-brandPink text-brandPink font-bold py-2 px-4 rounded-lg shadow-sm" draggable="true" id="tag-span" data-val="span">&lt;span&gt;</div>
+                        <div class="draggable bg-white border-2 border-brandPink text-brandPink font-bold py-2 px-4 rounded-lg shadow-sm" draggable="true" id="tag-img" data-val="img">&lt;img&gt;</div>
+                        <div class="draggable bg-white border-2 border-brandPink text-brandPink font-bold py-2 px-4 rounded-lg shadow-sm" draggable="true" id="tag-a" data-val="a">&lt;a&gt;</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-blue-50 p-4 rounded-xl border-2 border-blue-200 relative">
+                        <div class="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-brandBlue text-white px-4 py-1 rounded-full font-bold text-sm shadow-md whitespace-nowrap">
+                            Phần tử khối (Block)
+                        </div>
+                        <div id="zone-block" class="dropzone mt-4 p-3 flex flex-wrap gap-2 content-start" data-target="block"></div>
+                    </div>
+                    <div class="bg-pink-50 p-4 rounded-xl border-2 border-pink-200 relative">
+                        <div class="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-brandPink text-white px-4 py-1 rounded-full font-bold text-sm shadow-md whitespace-nowrap">
+                            Phần tử nội tuyến (Inline)
+                        </div>
+                        <div id="zone-inline" class="dropzone mt-4 p-3 flex flex-wrap gap-2 content-start" data-target="inline"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CÂU 2: NỐI -->
+            <div class="question-box" id="q2-box">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-bold text-brandBlue"><span class="bg-brandYellow text-brandBlue px-3 py-1 rounded-lg mr-2">Câu 2</span> NỐI (2 điểm)</h3>
+                </div>
+                <p class="mb-4 font-medium"><i class="fa-solid fa-link text-brandPink"></i> Yêu cầu: Nối thuộc tính CSS với ý nghĩa tương ứng (Click ô bên trái, sau đó click ô bên phải để nối).</p>
+                
+                <div class="match-container bg-gray-50 p-6 rounded-xl border border-gray-200" id="match-wrapper">
+                    <canvas id="match-canvas"></canvas>
+                    <div class="flex justify-between gap-4 md:gap-16 relative z-20">
+                        <!-- Left Column -->
+                        <div class="flex flex-col gap-4 w-1/3" id="match-left-col">
+                            <div class="match-item left-item bg-white p-3 md:p-4 rounded-xl text-center font-bold text-brandBlue shadow-sm" data-id="width" data-side="left">1. width</div>
+                            <div class="match-item left-item bg-white p-3 md:p-4 rounded-xl text-center font-bold text-brandBlue shadow-sm" data-id="height" data-side="left">2. height</div>
+                            <div class="match-item left-item bg-white p-3 md:p-4 rounded-xl text-center font-bold text-brandBlue shadow-sm" data-id="padding" data-side="left">3. padding</div>
+                            <div class="match-item left-item bg-white p-3 md:p-4 rounded-xl text-center font-bold text-brandBlue shadow-sm" data-id="margin" data-side="left">4. margin</div>
+                        </div>
+                        <!-- Right Column -->
+                        <div class="flex flex-col gap-4 w-2/3" id="match-right-col">
+                            <div class="match-item right-item bg-white p-3 md:p-4 rounded-xl text-sm md:text-base shadow-sm flex items-center" data-id="A" data-side="right"><span class="font-bold text-brandPink mr-2">A.</span> Chiều cao của khung</div>
+                            <div class="match-item right-item bg-white p-3 md:p-4 rounded-xl text-sm md:text-base shadow-sm flex items-center" data-id="B" data-side="right"><span class="font-bold text-brandPink mr-2">B.</span> Chiều rộng của khung</div>
+                            <div class="match-item right-item bg-white p-3 md:p-4 rounded-xl text-sm md:text-base shadow-sm flex items-center" data-id="C" data-side="right"><span class="font-bold text-brandPink mr-2">C.</span> Khoảng cách từ nội dung đến viền khung</div>
+                            <div class="match-item right-item bg-white p-3 md:p-4 rounded-xl text-sm md:text-base shadow-sm flex items-center" data-id="D" data-side="right"><span class="font-bold text-brandPink mr-2">D.</span> Khoảng cách từ viền khung đến các phần tử xung quanh</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-center mt-3 text-sm text-gray-500 italic"><i class="fa-solid fa-rotate-right cursor-pointer hover:text-brandBlue" onclick="resetConnections()" title="Xóa đường nối"></i> Click vào biểu tượng này để nối lại từ đầu</div>
+            </div>
+
+            <!-- CÂU 3: TRẮC NGHIỆM -->
+            <div class="question-box" id="q3-box">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-bold text-brandBlue"><span class="bg-brandYellow text-brandBlue px-3 py-1 rounded-lg mr-2">Câu 3</span> TRẮC NGHIỆM (4 điểm)</h3>
+                </div>
+                <p class="mb-4 font-medium"><i class="fa-solid fa-list-check text-brandPink"></i> Yêu cầu: Mỗi câu chọn 1 đáp án đúng nhất.</p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- 3.1 -->
+                    <div class="bg-white p-4 rounded-xl border-2 border-gray-100 shadow-sm">
+                        <p class="font-bold text-brandBlue mb-3">Câu 3.1: Thuộc tính CSS nào dùng để tạo đường viền khung?</p>
+                        <div class="space-y-2 custom-radio">
+                            <input type="radio" name="q3_1" id="q3_1_A" value="A"> <label for="q3_1_A">A. color</label>
+                            <input type="radio" name="q3_1" id="q3_1_B" value="B"> <label for="q3_1_B">B. border</label>
+                            <input type="radio" name="q3_1" id="q3_1_C" value="C"> <label for="q3_1_C">C. font-size</label>
+                            <input type="radio" name="q3_1" id="q3_1_D" value="D"> <label for="q3_1_D">D. text-align</label>
+                        </div>
+                    </div>
+                    <!-- 3.2 -->
+                    <div class="bg-white p-4 rounded-xl border-2 border-gray-100 shadow-sm">
+                        <p class="font-bold text-brandBlue mb-3">Câu 3.2: Thuộc tính CSS nào xác định khoảng cách từ nội dung đến viền khung?</p>
+                        <div class="space-y-2 custom-radio">
+                            <input type="radio" name="q3_2" id="q3_2_A" value="A"> <label for="q3_2_A">A. margin</label>
+                            <input type="radio" name="q3_2" id="q3_2_B" value="B"> <label for="q3_2_B">B. padding</label>
+                            <input type="radio" name="q3_2" id="q3_2_C" value="C"> <label for="q3_2_C">C. width</label>
+                            <input type="radio" name="q3_2" id="q3_2_D" value="D"> <label for="q3_2_D">D. border</label>
+                        </div>
+                    </div>
+                    <!-- 3.3 -->
+                    <div class="bg-white p-4 rounded-xl border-2 border-gray-100 shadow-sm">
+                        <p class="font-bold text-brandBlue mb-3">Câu 3.3: Bộ chọn CSS nào dùng để chọn các phần tử có cùng lớp (class)?</p>
+                        <div class="space-y-2 custom-radio">
+                            <input type="radio" name="q3_3" id="q3_3_A" value="A"> <label for="q3_3_A">A. #classname</label>
+                            <input type="radio" name="q3_3" id="q3_3_B" value="B"> <label for="q3_3_B">B. .classname</label>
+                            <input type="radio" name="q3_3" id="q3_3_C" value="C"> <label for="q3_3_C">C. *classname</label>
+                            <input type="radio" name="q3_3" id="q3_3_D" value="D"> <label for="q3_3_D">D. @classname</label>
+                        </div>
+                    </div>
+                    <!-- 3.4 -->
+                    <div class="bg-white p-4 rounded-xl border-2 border-gray-100 shadow-sm">
+                        <p class="font-bold text-brandBlue mb-3">Câu 3.4: Trong CSS, dấu # dùng để chọn:</p>
+                        <div class="space-y-2 custom-radio">
+                            <input type="radio" name="q3_4" id="q3_4_A" value="A"> <label for="q3_4_A">A. class</label>
+                            <input type="radio" name="q3_4" id="q3_4_B" value="B"> <label for="q3_4_B">B. id</label>
+                            <input type="radio" name="q3_4" id="q3_4_C" value="C"> <label for="q3_4_C">C. thẻ HTML</label>
+                            <input type="radio" name="q3_4" id="q3_4_D" value="D"> <label for="q3_4_D">D. thuộc tính CSS</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CÂU 4: ĐÚNG / SAI -->
+            <div class="question-box" id="q4-box">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-bold text-brandBlue"><span class="bg-brandYellow text-brandBlue px-3 py-1 rounded-lg mr-2">Câu 4</span> ĐÚNG / SAI (2 điểm)</h3>
+                </div>
+                <p class="mb-4 font-medium"><i class="fa-solid fa-check-double text-brandPink"></i> Yêu cầu: Chọn ĐÚNG hoặc SAI cho mỗi phát biểu sau.</p>
+                
+                <div class="space-y-6">
+                    <!-- 4.1 -->
+                    <div>
+                        <h4 class="font-bold text-lg mb-3 bg-blue-50 inline-block px-4 py-1 rounded-lg text-brandBlue">Câu 4.1</h4>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-gray-100 text-gray-700">
+                                        <th class="p-3 rounded-tl-xl w-3/4">Phát biểu</th>
+                                        <th class="p-3 text-center text-successGreen">Đúng</th>
+                                        <th class="p-3 text-center text-errorRed rounded-tr-xl">Sai</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="border-b border-gray-200 hover:bg-gray-50">
+                                        <td class="p-3">a. Các phần tử HTML đều thuộc một trong hai loại: khối (block) hoặc nội tuyến (inline).</td>
+                                        <td class="p-3 text-center"><input type="radio" name="q4_1_a" value="True" class="w-5 h-5 accent-brandBlue cursor-pointer"></td>
+                                        <td class="p-3 text-center"><input type="radio" name="q4_1_a" value="False" class="w-5 h-5 accent-brandBlue cursor-pointer"></td>
+                                    </tr>
+                                    <tr class="border-b border-gray-200 hover:bg-gray-50">
+                                        <td class="p-3">b. Thuộc tính padding xác định khoảng cách từ nội dung đến viền khung.</td>
+                                        <td class="p-3 text-center"><input type="radio" name="q4_1_b" value="True" class="w-5 h-5 accent-brandBlue cursor-pointer"></td>
+                                        <td class="p-3 text-center"><input type="radio" name="q4_1_b" value="False" class="w-5 h-5 accent-brandBlue cursor-pointer"></td>
+                                    </tr>
+                                    <tr class="border-b border-gray-200 hover:bg-gray-50">
+                                        <td class="p-3">c. Thuộc tính width dùng để xác định chiều rộng của khung.</td>
+                                        <td class="p-3 text-center"><input type="radio" name="q4_1_c" value="True" class="w-5 h-5 accent-brandBlue cursor-pointer"></td>
+                                        <td class="p-3 text-center"><input type="radio" name="q4_1_c" value="False" class="w-5 h-5 accent-brandBlue cursor-pointer"></td>
+                                    </tr>
+                                    <tr class="hover:bg-gray-50">
+                                        <td class="p-3 rounded-bl-xl">d. Thuộc tính margin xác định khoảng cách từ nội dung đến viền khung.</td>
+                                        <td class="p-3 text-center"><input type="radio" name="q4_1_d" value="True" class="w-5 h-5 accent-brandBlue cursor-pointer"></td>
+                                        <td class="p-3 text-center rounded-br-xl"><input type="radio" name="q4_1_d" value="False" class="w-5 h-5 accent-brandBlue cursor-pointer"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 4.2 -->
+                    <div>
+                        <h4 class="font-bold text-lg mb-3 bg-blue-50 inline-block px-4 py-1 rounded-lg text-brandBlue">Câu 4.2</h4>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-gray-100 text-gray-700">
+                                        <th class="p-3 rounded-tl-xl w-3/4">Phát biểu</th>
+                                        <th class="p-3 text-center text-successGreen">Đúng</th>
+                                        <th class="p-3 text-center text-errorRed rounded-tr-xl">Sai</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="border-b border-gray-200 hover:bg-gray-50">
+                                        <td class="p-3">a. Bộ chọn .class dùng để chọn các phần tử có cùng class.</td>
+                                        <td class="p-3 text-center"><input type="radio" name="q4_2_a" value="True" class="w-5 h-5 accent-brandBlue cursor-pointer"></td>
+                                        <td class="p-3 text-center"><input type="radio" name="q4_2_a" value="False" class="w-5 h-5 accent-brandBlue cursor-pointer"></td>
+                                    </tr>
+                                    <tr class="border-b border-gray-200 hover:bg-gray-50">
+                                        <td class="p-3">b. Bộ chọn #id dùng để chọn các phần tử có cùng class.</td>
+                                        <td class="p-3 text-center"><input type="radio" name="q4_2_b" value="True" class="w-5 h-5 accent-brandBlue cursor-pointer"></td>
+                                        <td class="p-3 text-center"><input type="radio" name="q4_2_b" value="False" class="w-5 h-5 accent-brandBlue cursor-pointer"></td>
+                                    </tr>
+                                    <tr class="border-b border-gray-200 hover:bg-gray-50">
+                                        <td class="p-3">c. Một phần tử HTML có thể có nhiều class.</td>
+                                        <td class="p-3 text-center"><input type="radio" name="q4_2_c" value="True" class="w-5 h-5 accent-brandBlue cursor-pointer"></td>
+                                        <td class="p-3 text-center"><input type="radio" name="q4_2_c" value="False" class="w-5 h-5 accent-brandBlue cursor-pointer"></td>
+                                    </tr>
+                                    <tr class="hover:bg-gray-50">
+                                        <td class="p-3 rounded-bl-xl">d. Một trang HTML có thể có nhiều phần tử cùng id.</td>
+                                        <td class="p-3 text-center"><input type="radio" name="q4_2_d" value="True" class="w-5 h-5 accent-brandBlue cursor-pointer"></td>
+                                        <td class="p-3 text-center rounded-br-xl"><input type="radio" name="q4_2_d" value="False" class="w-5 h-5 accent-brandBlue cursor-pointer"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Submit Button -->
+            <div class="mt-8 text-center pb-4">
+                <button id="btn-submit" class="bg-brandPink hover:bg-brandPinkHover text-white font-bold py-4 px-12 rounded-full shadow-xl transform transition hover:scale-105 text-xl tracking-wide w-full md:w-auto">
+                    <i class="fa-solid fa-check-to-slot mr-2"></i> CHẤM ĐIỂM
+                </button>
+            </div>
+
+            <!-- BẢNG XẾP HẠNG -->
+            <div id="leaderboard-section" class="mt-12 bg-white rounded-2xl border-4 border-brandYellow p-6 shadow-lg mb-8">
+                <h3 class="text-2xl font-bold text-brandBlue mb-4 text-center">
+                    <i class="fa-solid fa-trophy text-brandYellow"></i> THÀNH TÍCH CÁC BẠN THAM GIA
+                </h3>
+                <div class="overflow-x-auto rounded-xl border border-gray-200">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-brandBlue text-white">
+                                <th class="p-3 text-center w-16">Hạng</th>
+                                <th class="p-3">Họ và Tên</th>
+                                <th class="p-3 text-center">Lớp</th>
+                                <th class="p-3 text-center">Điểm số</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboard-body">
+                            <!-- Dữ liệu bảng xếp hạng sẽ được tạo bằng JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- RESULT MODAL -->
+    <div id="result-modal" class="fixed inset-0 modal-bg z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden transform transition-all scale-95 opacity-0 flex flex-col max-h-[90vh]" id="modal-content">
+            <!-- Header -->
+            <div class="bg-brandBlue p-4 md:p-6 text-center relative shrink-0">
+                <h2 class="text-2xl md:text-3xl font-bold text-brandYellow">KẾT QUẢ</h2>
+                <button onclick="closeModal()" class="absolute top-4 right-4 text-white hover:text-brandPink"><i class="fa-solid fa-xmark text-2xl"></i></button>
+            </div>
+            <!-- Body -->
+            <div class="p-4 md:p-6 text-center overflow-y-auto">
+                <div class="mb-4">
+                    <p class="text-gray-500 text-sm">Học sinh</p>
+                    <p class="text-xl font-bold text-brandBlue" id="res-name">Nguyễn Văn A</p>
+                    <p class="font-bold text-brandPink">Lớp: <span id="res-class">12A1</span></p>
+                </div>
+                
+                <div class="w-32 h-32 mx-auto border-8 border-brandYellow rounded-full flex items-center justify-center mb-4 bg-brandYellowLight">
+                    <div class="text-center">
+                        <span class="text-4xl font-bold text-brandBlue" id="res-score">10</span><span class="text-xl font-bold text-gray-400">/10</span>
+                    </div>
+                </div>
+
+                <div class="bg-gray-50 rounded-xl p-4 mb-4">
+                    <p class="text-sm font-semibold">Số câu đúng hoàn toàn:</p>
+                    <p class="text-2xl font-bold text-successGreen"><span id="res-perfect">4</span> <i class="fa-solid fa-circle-check text-successGreen"></i></p>
+                </div>
+
+                <h3 class="text-2xl font-bold text-brandPink mt-2 animate-bounce" id="res-remark">Xuất sắc!</h3>
+                <p class="text-sm text-gray-500 mt-2" id="res-message">Tuyệt vời, bạn đã nắm rất vững kiến thức bài học!</p>
+            </div>
+            <!-- Footer Buttons -->
+            <div class="bg-gray-100 p-4 flex flex-col sm:flex-row gap-3 justify-center shrink-0 border-t border-gray-200">
+                <button onclick="reviewWorksheet()" class="bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-4 rounded-xl shadow w-full sm:w-1/2 transition-colors flex items-center justify-center"><i class="fa-solid fa-rotate-left mr-2"></i> Xem lại bài</button>
+                <button onclick="scrollToLeaderboard()" class="bg-brandBlue hover:bg-blue-800 text-white font-bold py-3 px-4 rounded-xl shadow w-full sm:w-1/2 transition-colors flex items-center justify-center"><i class="fa-solid fa-trophy mr-2 text-brandYellow"></i> Xếp hạng</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CẤU HÌNH GOOGLE SHEET ---
+        // Link Google Sheet của bạn đã được cập nhật:
+        const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbx_DsrZMSEqESu0QA4hIiRl0OKJ8STjgMC2Fl3J5MwuOjgTBPh6gTq5UFc9b91FRnQn/exec";
+
+        // --- ANSWERS & CONFIG ---
+        const ANSWERS = {
+            q1: {
+                'h1': 'block', 'div': 'block', 'p': 'block',
+                'span': 'inline', 'img': 'inline', 'a': 'inline'
+            },
+            q2: {
+                'width': 'B', 'height': 'A', 'padding': 'C', 'margin': 'D'
+            },
+            q3: {
+                'q3_1': 'B', 'q3_2': 'B', 'q3_3': 'B', 'q3_4': 'B'
+            },
+            q4: {
+                'q4_1_a': 'True', 'q4_1_b': 'True', 'q4_1_c': 'True', 'q4_1_d': 'False',
+                'q4_2_a': 'True', 'q4_2_b': 'False', 'q4_2_c': 'True', 'q4_2_d': 'False'
+            }
+        };
+
+        // --- APP STATE ---
+        let connections = []; // Array of {leftId, rightId}
+        let currentSelectedLeft = null;
+        let isSubmitted = false;
+        const localSessionId = crypto.randomUUID(); // Dùng để nhận diện người chơi hiện tại trên máy này
+
+        // --- FIREBASE & LEADERBOARD DATA ---
+        let fbLeaderboardData = []; // Dữ liệu sẽ được đồng bộ từ Cloud
+        let db, collectionRef, addDocFn;
+        let currentUserId = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        // Hàm khởi tạo lưu trữ đám mây (Firebase Firestore)
+        async function initFirebase() {
+            try {
+                const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
+                const { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
+                const { getFirestore, collection, addDoc, onSnapshot } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+
+                const firebaseConfigStr = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
+                if (!firebaseConfigStr) return; // Không có DB thì chạy bằng Local Memory
+
+                const firebaseConfig = JSON.parse(firebaseConfigStr);
+                const app = initializeApp(firebaseConfig);
+                const auth = getAuth(app);
+                db = getFirestore(app);
+                collectionRef = collection;
+                addDocFn = addDoc;
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        currentUserId = user.uid;
+                        const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
+                        // Lắng nghe dữ liệu theo thời gian thực
+                        onSnapshot(colRef, (snapshot) => {
+                            let cloudData = [];
+                            snapshot.forEach(doc => {
+                                cloudData.push(doc.data());
+                            });
+                            fbLeaderboardData = cloudData;
+                            renderLeaderboard();
+                        }, (error) => {
+                            console.error("Lỗi đồng bộ bảng xếp hạng:", error);
+                        });
+                    }
+                });
+            } catch (e) {
+                console.error("Lỗi kết nối lưu trữ:", e);
+            }
+        }
+        
+        initFirebase(); // Chạy khởi tạo ngay khi mở trang
+
+        function renderLeaderboard() {
+            const tbody = document.getElementById('leaderboard-body');
+            tbody.innerHTML = '';
+            
+            // Sao chép và sắp xếp điểm từ cao xuống thấp. Điểm bằng nhau thì ai thi trước xếp trên
+            let displayData = [...fbLeaderboardData];
+            displayData.sort((a, b) => {
+                if (b.score !== a.score) return b.score - a.score;
+                return (a.timestamp || 0) - (b.timestamp || 0);
+            });
+
+            // Chỉ hiển thị Top 50 người cao nhất để tránh giật lag
+            displayData = displayData.slice(0, 50);
+
+            if(displayData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-gray-500">Chưa có ai tham gia. Bạn hãy là người đầu tiên nhé!</td></tr>';
+                return;
+            }
+
+            displayData.forEach((res, index) => {
+                let rankIcon = index + 1;
+                let rowClass = "border-b border-gray-100 hover:bg-gray-50 transition-colors";
+                let rankClass = "font-bold text-gray-500";
+                
+                // Icon cho Top 3
+                if (index === 0) { rankIcon = '<i class="fa-solid fa-medal text-yellow-400 text-2xl drop-shadow-sm"></i>'; rankClass = ""; }
+                else if (index === 1) { rankIcon = '<i class="fa-solid fa-medal text-gray-400 text-2xl drop-shadow-sm"></i>'; rankClass = ""; }
+                else if (index === 2) { rankIcon = '<i class="fa-solid fa-medal text-orange-400 text-2xl drop-shadow-sm"></i>'; rankClass = ""; }
+
+                // Bôi màu nổi bật nếu là kết quả của máy hiện tại
+                const isCurrentUser = (res.sessionId === localSessionId);
+                if (isCurrentUser) {
+                    rowClass = "bg-yellow-50 border-b-2 border-brandYellow font-bold transform scale-[1.01] shadow-sm";
+                }
+
+                const tr = document.createElement('tr');
+                tr.className = rowClass;
+                tr.innerHTML = `
+                    <td class="p-4 text-center ${rankClass}">${rankIcon}</td>
+                    <td class="p-4 text-brandBlue">${res.name} ${isCurrentUser ? '<span class="text-xs bg-brandPink text-white px-2 py-1 rounded-full ml-2">Bạn</span>' : ''}</td>
+                    <td class="p-4 text-center text-gray-600">${res.className}</td>
+                    <td class="p-4 text-center text-brandPink font-black text-lg">${res.score}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+        
+        // Khởi tạo hiển thị lần đầu
+        renderLeaderboard();
+
+        // --- INIT: Login & Transition ---
+        document.getElementById('login-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const name = document.getElementById('student-name').value.trim();
+            const className = document.getElementById('student-class').value.trim();
+            
+            if(name && className) {
+                document.getElementById('display-name').innerText = name.toUpperCase();
+                document.getElementById('display-class').innerText = className.toUpperCase();
+                document.getElementById('res-name').innerText = name.toUpperCase();
+                document.getElementById('res-class').innerText = className.toUpperCase();
+
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('worksheet-screen').classList.remove('hidden');
+                document.getElementById('worksheet-screen').classList.add('flex');
+                
+                // Initialize Canvas sizing after displaying screen
+                setTimeout(resizeCanvas, 100);
+
+                // Bắt đầu đếm ngược thời gian
+                startTimer();
+            }
+        });
+
+        // --- Q1: DRAG & DROP LOGIC ---
+        const draggables = document.querySelectorAll('.draggable');
+        const dropzones = document.querySelectorAll('.dropzone, #word-pool');
+
+        draggables.forEach(draggable => {
+            draggable.addEventListener('dragstart', () => {
+                if(isSubmitted) return;
+                draggable.classList.add('dragging');
+            });
+            draggable.addEventListener('dragend', () => {
+                draggable.classList.remove('dragging');
+            });
+
+            // Fallback for click to move on mobile
+            draggable.addEventListener('click', () => {
+                if(isSubmitted) return;
+                const parentId = draggable.parentElement.id;
+                if(parentId === 'word-pool') {
+                    // Just move to block by default on click for simple mobile
+                    document.getElementById('zone-block').appendChild(draggable);
+                } else if (parentId === 'zone-block') {
+                    document.getElementById('zone-inline').appendChild(draggable);
+                } else {
+                    document.getElementById('word-pool').appendChild(draggable);
+                }
+            });
+        });
+
+        dropzones.forEach(zone => {
+            zone.addEventListener('dragover', e => {
+                if(isSubmitted) return;
+                e.preventDefault();
+                zone.classList.add('dragover');
+            });
+            zone.addEventListener('dragleave', () => {
+                zone.classList.remove('dragover');
+            });
+            zone.addEventListener('drop', e => {
+                if(isSubmitted) return;
+                e.preventDefault();
+                zone.classList.remove('dragover');
+                const draggable = document.querySelector('.dragging');
+                if (draggable) {
+                    zone.appendChild(draggable);
+                }
+            });
+        });
+
+        // --- Q2: MATCHING LOGIC (DRAW LINES) ---
+        const canvas = document.getElementById('match-canvas');
+        const ctx = canvas.getContext('2d');
+        const matchContainer = document.getElementById('match-wrapper');
+        const matchItems = document.querySelectorAll('.match-item');
+
+        function resizeCanvas() {
+            canvas.width = matchContainer.offsetWidth;
+            canvas.height = matchContainer.offsetHeight;
+            drawLines();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        matchItems.forEach(item => {
+            item.addEventListener('click', () => {
+                if(isSubmitted) return;
+                
+                const side = item.getAttribute('data-side');
+                const id = item.getAttribute('data-id');
+
+                if (side === 'left') {
+                    // Deselect previous left
+                    document.querySelectorAll('.left-item').forEach(i => i.classList.remove('selected'));
+                    item.classList.add('selected');
+                    currentSelectedLeft = id;
+                } else if (side === 'right' && currentSelectedLeft) {
+                    // Create connection
+                    // Remove existing connection for this left item if exists
+                    connections = connections.filter(c => c.leftId !== currentSelectedLeft);
+                    // Remove existing connection for this right item if exists (1-to-1 mapping)
+                    connections = connections.filter(c => c.rightId !== id);
+                    
+                    connections.push({ leftId: currentSelectedLeft, rightId: id });
+                    
+                    // Reset styling
+                    document.querySelectorAll('.left-item').forEach(i => i.classList.remove('selected'));
+                    updateConnectionStyles();
+                    drawLines();
+                    currentSelectedLeft = null;
+                }
+            });
+        });
+
+        function updateConnectionStyles() {
+            document.querySelectorAll('.match-item').forEach(i => i.classList.remove('connected'));
+            connections.forEach(conn => {
+                document.querySelector(`.left-item[data-id="${conn.leftId}"]`).classList.add('connected');
+                document.querySelector(`.right-item[data-id="${conn.rightId}"]`).classList.add('connected');
+            });
+        }
+
+        function drawLines() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const containerRect = matchContainer.getBoundingClientRect();
+
+            connections.forEach(conn => {
+                const leftEl = document.querySelector(`.left-item[data-id="${conn.leftId}"]`);
+                const rightEl = document.querySelector(`.right-item[data-id="${conn.rightId}"]`);
+                
+                if(!leftEl || !rightEl) return;
+
+                const lRect = leftEl.getBoundingClientRect();
+                const rRect = rightEl.getBoundingClientRect();
+
+                // Start point: middle right of left item
+                const startX = lRect.right - containerRect.left;
+                const startY = lRect.top + (lRect.height / 2) - containerRect.top;
+
+                // End point: middle left of right item
+                const endX = rRect.left - containerRect.left;
+                const endY = rRect.top + (rRect.height / 2) - containerRect.top;
+
+                // Đổi màu dây nối (Xanh: Đúng, Đỏ: Sai) khi đang xem lại bài
+                let lineColor = '#1E3A8A'; // brandBlue
+                let dotColor = '#BE185D'; // brandPink
+                if (isSubmitted) {
+                    if (ANSWERS.q2[conn.leftId] === conn.rightId) {
+                        lineColor = '#10B981'; // Green
+                        dotColor = '#10B981';
+                    } else {
+                        lineColor = '#EF4444'; // Red
+                        dotColor = '#EF4444';
+                    }
+                }
+
+                // Draw curve
+                ctx.beginPath();
+                ctx.moveTo(startX, startY);
+                ctx.bezierCurveTo(startX + 50, startY, endX - 50, endY, endX, endY);
+                ctx.strokeStyle = lineColor;
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                
+                // Draw dots
+                ctx.beginPath();
+                ctx.arc(startX, startY, 5, 0, 2 * Math.PI);
+                ctx.fillStyle = dotColor;
+                ctx.fill();
+                
+                ctx.beginPath();
+                ctx.arc(endX, endY, 5, 0, 2 * Math.PI);
+                ctx.fill();
+            });
+        }
+
+        function resetConnections() {
+            if(isSubmitted) return;
+            connections = [];
+            currentSelectedLeft = null;
+            document.querySelectorAll('.match-item').forEach(i => {
+                i.classList.remove('selected', 'connected');
+            });
+            drawLines();
+        }
+
+        // --- TIMER LOGIC ---
+        let timerInterval;
+        let timeLeft = 10 * 60; // 10 phút tính bằng giây
+
+        function startTimer() {
+            document.getElementById('timer-display').innerText = "10:00";
+            document.getElementById('floating-timer-display').innerText = "10:00";
+            
+            // Hiện đồng hồ trôi nổi
+            const floatingTimer = document.getElementById('floating-timer');
+            floatingTimer.classList.remove('hidden');
+            floatingTimer.classList.add('flex');
+
+            timerInterval = setInterval(() => {
+                if(isSubmitted) {
+                    clearInterval(timerInterval);
+                    return;
+                }
+                
+                timeLeft--;
+                
+                let m = Math.floor(timeLeft / 60);
+                let s = timeLeft % 60;
+                let timeString = (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s);
+                
+                document.getElementById('timer-display').innerText = timeString;
+                document.getElementById('floating-timer-display').innerText = timeString;
+                
+                // Nhấp nháy đỏ khi còn <= 1 phút
+                if(timeLeft <= 60) {
+                    const timerDisplay = document.getElementById('timer-display');
+                    timerDisplay.classList.add('text-errorRed', 'animate-pulse');
+                    timerDisplay.classList.remove('text-brandYellow');
+
+                    const floatDisplay = document.getElementById('floating-timer-display');
+                    floatDisplay.classList.add('text-errorRed', 'animate-pulse');
+                    floatDisplay.classList.remove('text-brandYellow');
+                    floatingTimer.classList.add('border-errorRed');
+                    floatingTimer.classList.remove('border-brandYellow');
+                    floatingTimer.querySelector('.fa-clock').classList.replace('text-brandYellow', 'text-errorRed');
+                }
+                
+                // Hết giờ
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    submitWorksheet();
+                    
+                    // Ghi đè thông báo kết quả
+                    document.getElementById('res-remark').innerText = "HẾT GIỜ!";
+                    document.getElementById('res-message').innerText = "Hệ thống tự động nộp bài vì thời gian đã kết thúc.";
+                }
+            }, 1000);
+        }
+
+        // --- SCORING LOGIC ---
+        document.getElementById('btn-submit').addEventListener('click', function() {
+            if(isSubmitted) return;
+            submitWorksheet();
+        });
+
+        function submitWorksheet() {
+            isSubmitted = true;
+            clearInterval(timerInterval); // Dừng đồng hồ
+
+            // Ẩn đồng hồ trôi nổi
+            const floatingTimer = document.getElementById('floating-timer');
+            floatingTimer.classList.add('hidden');
+            floatingTimer.classList.remove('flex');
+
+            let totalScore = 0;
+            let perfectQuestions = 0;
+
+            // 1. Check Q1 (2 points total, 6 items -> 0.333 each)
+            let q1CorrectCount = 0;
+            const blockItems = Array.from(document.getElementById('zone-block').children).map(el => el.getAttribute('data-val'));
+            const inlineItems = Array.from(document.getElementById('zone-inline').children).map(el => el.getAttribute('data-val'));
+            
+            blockItems.forEach(val => { if(ANSWERS.q1[val] === 'block') q1CorrectCount++; });
+            inlineItems.forEach(val => { if(ANSWERS.q1[val] === 'inline') q1CorrectCount++; });
+            
+            totalScore += (q1CorrectCount / 6) * 2;
+            const isQ1Perfect = (q1CorrectCount === 6);
+            updateBorderStatus('q1-box', isQ1Perfect);
+            if(isQ1Perfect) perfectQuestions++;
+
+            // 2. Check Q2 (2 points total, 4 pairs -> 0.5 each)
+            let q2CorrectCount = 0;
+            connections.forEach(conn => {
+                if(ANSWERS.q2[conn.leftId] === conn.rightId) q2CorrectCount++;
+            });
+            totalScore += (q2CorrectCount * 0.5);
+            const isQ2Perfect = (q2CorrectCount === 4);
+            updateBorderStatus('q2-box', isQ2Perfect);
+            if(isQ2Perfect) perfectQuestions++;
+
+            // 3. Check Q3 (4 points total, 4 questions -> 1 each)
+            let q3CorrectCount = 0;
+            for(let i=1; i<=4; i++) {
+                const qName = `q3_${i}`;
+                const checked = document.querySelector(`input[name="${qName}"]:checked`);
+                if(checked && checked.value === ANSWERS.q3[qName]) {
+                    q3CorrectCount++;
+                }
+            }
+            totalScore += q3CorrectCount;
+            const isQ3Perfect = (q3CorrectCount === 4);
+            updateBorderStatus('q3-box', isQ3Perfect);
+            if(isQ3Perfect) perfectQuestions++;
+
+            // 4. Check Q4 (2 points total, 2 sub-Qs * 4 items -> 8 items -> 0.25 each)
+            let q4CorrectCount = 0;
+            const q4Keys = Object.keys(ANSWERS.q4);
+            q4Keys.forEach(key => {
+                const checked = document.querySelector(`input[name="${key}"]:checked`);
+                if(checked && checked.value === ANSWERS.q4[key]) {
+                    q4CorrectCount++;
+                }
+            });
+            totalScore += (q4CorrectCount * 0.25);
+            const isQ4Perfect = (q4CorrectCount === 8);
+            updateBorderStatus('q4-box', isQ4Perfect);
+            if(isQ4Perfect) perfectQuestions++;
+
+            // --- HIỂN THỊ ĐÁP ÁN ĐÚNG/SAI CHO CHẾ ĐỘ XEM LẠI ---
+            
+            // Câu 1: Đánh dấu các thẻ Kéo thả
+            draggables.forEach(el => {
+                const val = el.getAttribute('data-val');
+                const correctTarget = ANSWERS.q1[val];
+                const parentTarget = el.parentElement.id === 'zone-block' ? 'block' : (el.parentElement.id === 'zone-inline' ? 'inline' : null);
+
+                el.classList.remove('border-brandBlue', 'text-brandBlue', 'border-brandPink', 'text-brandPink');
+                if (parentTarget === correctTarget) {
+                    el.classList.add('border-successGreen', 'text-successGreen', 'bg-green-50');
+                    el.innerHTML += ' <i class="fa-solid fa-check ml-1"></i>';
+                } else {
+                    el.classList.add('border-errorRed', 'text-errorRed', 'bg-red-50');
+                    el.innerHTML += `<br><span class="text-xs text-gray-600 block text-center"><i class="fa-solid fa-xmark text-errorRed"></i> Phải ở: ${correctTarget === 'block' ? 'Khối' : 'Nội tuyến'}</span>`;
+                }
+            });
+
+            // Câu 2: Đổi màu dây nối và hiện đáp án đúng nếu sai
+            drawLines(); 
+            if (!isQ2Perfect) {
+                const q2Box = document.getElementById('q2-box');
+                const ansDiv = document.createElement('div');
+                ansDiv.className = "mt-4 bg-green-50 border-2 border-dashed border-successGreen text-green-800 p-3 rounded-lg text-sm font-semibold flex items-center";
+                ansDiv.innerHTML = "<i class='fa-solid fa-key text-lg mr-2 text-successGreen'></i> Đáp án đúng: 1-B | 2-A | 3-C | 4-D";
+                q2Box.appendChild(ansDiv);
+            }
+
+            // Câu 3: Đánh dấu đáp án Trắc nghiệm
+            for(let i=1; i<=4; i++) {
+                const qName = `q3_${i}`;
+                const correctVal = ANSWERS.q3[qName];
+                const checked = document.querySelector(`input[name="${qName}"]:checked`);
+                const correctRadio = document.querySelector(`input[name="${qName}"][value="${correctVal}"]`);
+                const correctLabel = correctRadio.nextElementSibling;
+
+                if(checked && checked.value === correctVal) {
+                    correctLabel.style.borderColor = '#10B981';
+                    correctLabel.style.backgroundColor = '#D1FAE5';
+                    correctLabel.style.color = '#065F46';
+                    correctLabel.innerHTML += ' <span class="ml-auto text-successGreen font-bold"><i class="fa-solid fa-check"></i> Đúng</span>';
+                } else {
+                    if(checked) {
+                        checked.nextElementSibling.style.borderColor = '#EF4444';
+                        checked.nextElementSibling.style.backgroundColor = '#FEE2E2';
+                        checked.nextElementSibling.style.color = '#991B1B';
+                        checked.nextElementSibling.innerHTML += ' <span class="ml-auto text-errorRed font-bold"><i class="fa-solid fa-xmark"></i> Sai</span>';
+                    }
+                    correctLabel.style.borderColor = '#10B981';
+                    correctLabel.style.backgroundColor = '#F0FDF4';
+                    correctLabel.style.borderStyle = 'dashed';
+                    correctLabel.style.borderWidth = '2px';
+                    correctLabel.innerHTML += ' <span class="ml-auto text-successGreen font-bold"><i class="fa-solid fa-key"></i> Đáp án đúng</span>';
+                }
+            }
+
+            // Câu 4: Đánh dấu đáp án Đúng/Sai
+            q4Keys.forEach(key => {
+                const correctVal = ANSWERS.q4[key];
+                const checked = document.querySelector(`input[name="${key}"]:checked`);
+                const correctRadio = document.querySelector(`input[name="${key}"][value="${correctVal}"]`);
+                
+                if (checked && checked.value !== correctVal) {
+                    checked.parentElement.classList.add('bg-red-100');
+                    checked.insertAdjacentHTML('afterend', '<div class="text-xs text-errorRed font-bold mt-1 text-center"><i class="fa-solid fa-xmark"></i> Sai</div>');
+                }
+                
+                correctRadio.parentElement.classList.add('bg-green-100');
+                correctRadio.insertAdjacentHTML('afterend', '<div class="text-xs text-successGreen font-bold mt-1 text-center"><i class="fa-solid fa-check"></i> Đáp án đúng</div>');
+            });
+            // --- KẾT THÚC HIỂN THỊ ĐÁP ÁN ---
+
+            // --- Show Results ---
+            // Round score to 1 decimal place max
+            totalScore = Math.round(totalScore * 10) / 10;
+            
+            document.getElementById('res-score').innerText = totalScore;
+            document.getElementById('res-perfect').innerText = perfectQuestions;
+
+            let remark = "";
+            let msg = "";
+            const percent = (totalScore / 10) * 100;
+            
+            if(percent >= 90) {
+                remark = "Xuất sắc!";
+                msg = "Tuyệt vời! Bạn nắm rất vững kiến thức bài học.";
+            } else if (percent >= 70) {
+                remark = "Tốt!";
+                msg = "Rất tốt! Chỉ sai sót một chút thôi.";
+            } else if (percent >= 50) {
+                remark = "Cần luyện thêm!";
+                msg = "Đạt mức trung bình. Hãy xem lại kỹ các câu sai nhé.";
+            } else {
+                remark = "Xem lại bài nhé!";
+                msg = "Đừng nản chí! Hãy đọc lại tài liệu bài 16 và làm lại nhé.";
+            }
+
+            document.getElementById('res-remark').innerText = remark;
+            document.getElementById('res-message').innerText = msg;
+
+            // Cập nhật Bảng xếp hạng với kết quả mới và lưu trữ lên Cloud
+            const currentName = document.getElementById('student-name').value.trim().toUpperCase();
+            const currentClass = document.getElementById('student-class').value.trim().toUpperCase();
+            
+            const newScoreEntry = {
+                name: currentName,
+                className: currentClass,
+                score: totalScore,
+                timestamp: Date.now(),
+                sessionId: localSessionId
+            };
+
+            // --- GỬI DỮ LIỆU LÊN GOOGLE SHEET ---
+            if (GOOGLE_SHEET_URL && GOOGLE_SHEET_URL.startsWith("http")) {
+                const formData = new URLSearchParams();
+                formData.append('name', currentName);
+                formData.append('className', currentClass);
+                formData.append('score', totalScore);
+                formData.append('timestamp', new Date().toLocaleString('vi-VN')); // Giờ Việt Nam
+
+                fetch(GOOGLE_SHEET_URL, {
+                    method: 'POST',
+                    mode: 'no-cors', // Bắt buộc để tránh lỗi bảo mật CORS
+                    body: formData
+                }).catch(e => console.error("Lỗi gửi Google Sheet:", e));
+            }
+
+            // Ghi dữ liệu lên Cloud Database, nếu không có mạng thì lưu nội bộ (Local fallback)
+            if (db && currentUserId) {
+                const colRef = collectionRef(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
+                addDocFn(colRef, newScoreEntry).catch(e => console.error("Lỗi khi lưu điểm:", e));
+            } else {
+                fbLeaderboardData.push(newScoreEntry);
+                renderLeaderboard();
+            }
+
+            // Show Modal
+            const modal = document.getElementById('result-modal');
+            const content = document.getElementById('modal-content');
+            modal.classList.remove('hidden');
+            // Animation trick
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+
+            // Disable all inputs
+            document.querySelectorAll('input[type="radio"]').forEach(el => el.disabled = true);
+            document.querySelectorAll('.draggable').forEach(el => el.draggable = false);
+            document.getElementById('btn-submit').classList.add('hidden');
+            
+            // Scroll to top to see score
+            document.getElementById('worksheet-content').scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function updateBorderStatus(boxId, isPerfect) {
+            const box = document.getElementById(boxId);
+            if (isPerfect) {
+                box.classList.add('q-status-correct');
+            } else {
+                box.classList.add('q-status-wrong');
+            }
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('result-modal');
+            const content = document.getElementById('modal-content');
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        function reviewWorksheet() {
+            closeModal();
+            // Đảm bảo thao tác cuộn xảy ra sau khi modal đóng
+            setTimeout(() => {
+                const container = document.getElementById('worksheet-content');
+                container.scrollTo({ top: 0, behavior: 'smooth' });
+            }, 350);
+        }
+
+        function scrollToLeaderboard() {
+            closeModal();
+            setTimeout(() => {
+                const container = document.getElementById('worksheet-content');
+                const leaderboard = document.getElementById('leaderboard-section');
+                
+                // Tính toán vị trí tương đối bên trong khung scroll
+                const scrollToPos = leaderboard.offsetTop - container.offsetTop;
+                container.scrollTo({ top: scrollToPos, behavior: 'smooth' });
+            }, 350); 
+        }
+    </script>
+</body>
+</html>
